@@ -104,7 +104,7 @@ def launch(marker,parent):
     with open(__file__,'rb') as lock:
         try:fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
         except BlockingIOError:
-            print('이미 열린 실습 셸의 튜터를 사용합니다. 처음 실행한 셸을 유지하세요.',flush=True)
+            print('Using the tutor from the lab shell that is already open. Keep the first shell running.',flush=True)
             with open(marker,'w') as flag:flag.write('shared')
             return
         with engine() as port, ThreadingHTTPServer(('127.0.0.1',0),Bridge) as srv:
@@ -116,9 +116,9 @@ def launch(marker,parent):
             srv.closing=closing
             with publish(srv.host,srv.token):
                 with open(marker,'w') as flag:flag.write('ready')
-                print('CKA · 로컬 9B 튜터 준비 완료 · 첫 질문 시 모델을 불러옵니다.',flush=True)
+                print('CKA: local 9B tutor ready. The model loads on your first question.',flush=True)
                 while not closing.is_set() and os.getppid()==parent:srv.handle_request()
-        print('CKA · 전용 튜터 서버 및 Ollama 종료 확인',flush=True)
+        print('CKA: dedicated tutor server and Ollama stopped.',flush=True)
 
 closing=threading.Event()
 def stop(*_):closing.set()
@@ -126,7 +126,7 @@ if __name__=='__main__':
     signal.signal(signal.SIGTERM,stop)
     signal.signal(signal.SIGHUP,stop)
     try:launch(sys.argv[1],int(sys.argv[2]))
-    except Exception as ex:print('튜터 오류:',ex,file=sys.stderr)
+    except Exception as ex:print('Tutor error:',ex,file=sys.stderr)
     finally:
         if os.getppid()!=int(sys.argv[2]):
             with contextlib.suppress(FileNotFoundError):os.unlink(sys.argv[1])

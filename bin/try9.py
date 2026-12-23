@@ -47,7 +47,7 @@ def stop_engine(p):
     for _ in range(20):
         if not send(0):return
         time.sleep(.1)
-    raise RuntimeError("전용 프로세스 그룹 종료를 확인하지 못했습니다.")
+    raise RuntimeError("Could not confirm shutdown of the dedicated process group.")
 
 @contextlib.contextmanager
 def engine(install=False):
@@ -62,18 +62,18 @@ def engine(install=False):
         p=subprocess.Popen(['ollama','serve'],stdin=subprocess.DEVNULL,stdout=log,stderr=log,env=env,start_new_session=True)
         try:
             for _ in range(100):
-                if p.poll() is not None:raise RuntimeError('전용 Ollama 서버를 시작할 수 없습니다. ollama --version을 확인하세요.')
+                if p.poll() is not None:raise RuntimeError('Cannot start the dedicated Ollama server. Run ollama --version to check.')
                 try:
                     print('Ollama',api(port,'version',timeout=2)['version'],'· localhost · 4096 tokens',flush=True)
                     break
                 except OSError:time.sleep(.2)
-            else:raise RuntimeError('Ollama 시작 시간 초과')
+            else:raise RuntimeError('Timed out while starting Ollama.')
             def local():
                 return any(m['name'].lower()==MODEL.lower() for m in api(port,'tags')['models'])
             if not local() and install:
-                print('Downloading',MODEL,'· 약 6.6 GB',flush=True)
+                print('Downloading',MODEL,'(about 6.6 GB)',flush=True)
                 subprocess.run(['ollama','pull',MODEL],env=env,check=True)
-            if not local():raise RuntimeError('저장된 9B 모델이 없습니다. 온라인에서 ./try-9b.command --setup 을 실행하세요.')
+            if not local():raise RuntimeError('No local 9B model found. Run ./try-9b.command --setup while online.')
             yield port
         finally:
             stop_engine(p)

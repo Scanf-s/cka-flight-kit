@@ -34,19 +34,19 @@ if [[ "${1:-}" != "--no-ai" ]] && command -v ollama >/dev/null && command -v pyt
     if jobs -pr | grep -qx "$pid"; then kill -TERM "$pid" 2>/dev/null || true; fi
     wait "$pid" 2>/dev/null || true
     pid=''
-    echo 'AI 튜터 없이 시작합니다. 설치 상태는 ./try-9b.command 로 확인하세요.'
+    echo 'Starting without the AI tutor. Check setup with ./try-9b.command.'
   fi
 elif [[ "${1:-}" != "--no-ai" ]]; then
-  echo 'AI 튜터 준비가 필요합니다. 온라인에서 ./try-9b.command --setup 을 실행하세요.'
+  echo 'AI tutor setup is required. Run ./try-9b.command --setup while online.'
 fi
 if [[ -n "$marker" ]]; then rm -f "$marker"; marker=""; fi
-open "$ROOT/index.html" || echo "브라우저에서 $ROOT/index.html 을 열어 주세요."
+open "$ROOT/index.html" || echo "Open $ROOT/index.html in your browser."
 if [[ -s "$ROOT/runtime/kubeconfig.yaml" ]]; then
-  echo '이 실습 셸에서 exit를 입력하면 이번에 시작한 튜터도 종료됩니다.'
+  echo 'Type exit in this lab shell to also stop the tutor started by this run.'
   "$ROOT/flight-shell.command"
 elif [[ -n "$pid" ]]; then
-  echo '실습 클러스터에 연결하려면 다른 탭에서 ./connect.command 를 실행하세요. 튜터 종료는 Ctrl+C입니다.'
+  echo 'Run ./connect.command in another tab to connect to your lab cluster. Press Ctrl+C to stop the tutor.'
   wait "$pid" || true
 else
-  echo '기존 클러스터에 연결하려면 ./connect.command 를 실행하세요.'
+  echo 'Run ./connect.command to connect to your existing cluster.'
 fi
