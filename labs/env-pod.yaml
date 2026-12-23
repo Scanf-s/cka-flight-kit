@@ -1,0 +1,12 @@
+apiVersion: v1
+kind: Pod
+metadata: {name: env}
+spec:
+  containers:
+  - name: env
+    image: busybox:1.36.1
+    imagePullPolicy: Never
+    command: ["sleep", "3600"]
+    envFrom:
+    - configMapRef: {name: settings}
+    - secretRef: {name: credential}

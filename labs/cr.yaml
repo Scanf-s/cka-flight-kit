@@ -1,0 +1,4 @@
+apiVersion: study.example/v1
+kind: FlightNote
+metadata: {name: first}
+spec: {topic: CKA}

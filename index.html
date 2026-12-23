@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src http://127.0.0.1:*; base-uri 'none'; form-action 'none'; object-src 'none'">
+<title>CKA Flight Kit</title>
+<link rel="icon" href="site/plane.svg"><link rel="stylesheet" href="site/style.css">
+<script defer src="site/marked.js"></script><script defer src="site/data.js"></script><script defer src="site/app.js"></script><link rel="stylesheet" href="site/chat.css"><script defer src="site/chat.js"></script></head>
+<body><header><div class="bar"><a class="brand" href="#home"><img src="site/plane.svg" alt="">CKA Flight Kit</a><nav></nav><div class="tools"><a id="clock" hidden></a><button id="coachButton" aria-expanded="false" aria-controls="coach"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 3h14a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H9l-6 4V5a2 2 0 0 1 2-2Z M8 9h8M8 13h4"/></svg>AI 튜터</button><button id="theme" aria-label="테마 변경"></button></div></div></header>
+<div id="notice" hidden>브라우저 저장소가 차단되어 있습니다. 일반 창에서 열어 주세요. 현재 기록은 이 탭에서만 유지됩니다.</div>
+<main id="main"><p>로컬 자료를 불러오는 중입니다. 화면이 바뀌지 않으면 site 폴더와 JavaScript 설정을 확인해 주세요.</p></main>
+<div id="toast" role="status" hidden></div>
+<aside id="coach" aria-label="로컬 AI 튜터" hidden>
+  <div class="ai-head">
+    <div class="between">
+      <div><div class="eyebrow">QWEN3.5　/　9B</div><h2>AI 튜터</h2></div>
+      <div class="flex"><button id="aiClear" class="flat">대화 지우기</button><button id="aiClose" aria-label="채팅창 닫기" title="채팅창 닫기 (Esc)">✕</button></div>
+    </div>
+    <div class="between ai-line"><span id="aiState" role="status">연결 확인 중</span><button id="aiPower">다시 연결</button></div>
+    <label class="ai-label" for="aiLab">질문할 실습</label>
+    <select id="aiLab" class="wide"></select>
+    <div class="caption" id="aiStep"></div>
+  </div>
+  <div id="aiLog" role="log" aria-live="polite" aria-label="실습별 대화"></div>
+  <div class="ai-foot">
+    <div id="aiModes" class="flex" role="group" aria-label="답변 방식">
+      <button data-mode="hint">힌트</button><button data-mode="explain">개념 설명</button><button data-mode="debug">오류 진단</button>
+    </div>
+    <textarea id="aiInput" rows="3" maxlength="1200" aria-label="튜터에게 질문" placeholder="이 단계에서 궁금한 점을 적어 보세요."></textarea>
+    <div class="between"><small id="aiMeter">0 / 1200</small><button class="primary" id="aiSend" disabled>보내기　⌘ ↵</button></div>
+    <div class="caption">Mac에서만 처리 · 대화는 탭 메모리에만 유지됩니다. 토큰이나 인증 정보는 입력하지 마세요.</div>
+  </div>
+</aside>
+</body></html>

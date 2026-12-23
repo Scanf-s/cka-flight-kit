@@ -1,0 +1,14 @@
+apiVersion: v1
+kind: Pod
+metadata: {name: tolerated}
+spec:
+  nodeSelector: {flight: "yes"}
+  tolerations:
+  - key: practice
+    operator: Equal
+    value: reserved
+    effect: NoSchedule
+  containers:
+  - name: nginx
+    image: nginx:1.27-alpine
+    imagePullPolicy: Never

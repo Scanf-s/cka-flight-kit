@@ -1,0 +1,116 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: portal}
+spec:
+  replicas: 2
+  selector: {matchLabels: {app: portal}}
+  template:
+    metadata: {labels: {app: portal}}
+    spec:
+      containers:
+      - name: nginx
+        image: nginx:1.27-alpine
+        imagePullPolicy: Never
+        readinessProbe:
+          httpGet: {path: /healthz-missing, port: 80}
+          periodSeconds: 3
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: ledger}
+spec:
+  selector: {matchLabels: {app: ledger}}
+  template:
+    metadata: {labels: {app: ledger}}
+    spec:
+      nodeSelector: {mock-zone: unavailable}
+      containers:
+      - name: nginx
+        image: nginx:1.27-alpine
+        imagePullPolicy: Never
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: worker}
+spec:
+  selector: {matchLabels: {app: worker}}
+  template:
+    metadata: {labels: {app: worker}}
+    spec:
+      containers:
+      - name: worker
+        image: busybox:1.36.1
+        imagePullPolicy: Never
+        command: ["sh","-c","echo missing input; exit 3"]
+---
+apiVersion: v1
+kind: Pod
+metadata: {name: catalog, labels: {app: catalog}}
+spec:
+  containers:
+  - {name: web, image: "nginx:1.27-alpine", imagePullPolicy: Never}
+---
+apiVersion: v1
+kind: Service
+metadata: {name: store}
+spec:
+  selector: {app: storefront}
+  ports: [{port: 8080, targetPort: 81}]
+---
+apiVersion: v1
+kind: Pod
+metadata: {name: probe}
+spec:
+  containers:
+  - name: probe
+    image: busybox:1.36.1
+    imagePullPolicy: Never
+    command: ["sleep","86400"]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: edge}
+spec:
+  selector: {matchLabels: {app: edge}}
+  template:
+    metadata: {labels: {app: edge}}
+    spec:
+      containers:
+      - name: nginx
+        image: nginx:1.27-alpine
+        imagePullPolicy: Never
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: batch}
+spec:
+  selector: {matchLabels: {app: batch}}
+  template:
+    metadata: {labels: {app: batch}}
+    spec:
+      containers:
+      - name: nginx
+        image: nginx:1.27-alpine
+        imagePullPolicy: Never
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata: {name: archive}
+spec:
+  storageClassName: local-path
+  accessModes: [ReadWriteOnce]
+  resources: {requests: {storage: 64Mi}}
+---
+apiVersion: v1
+kind: Pod
+metadata: {name: writer}
+spec:
+  containers:
+  - name: writer
+    image: busybox:1.36.1
+    imagePullPolicy: Never
+    command: ["sleep","86400"]
+    volumeMounts: [{name: files, mountPath: /mnt}]
+  volumes:
+  - name: files
+    persistentVolumeClaim: {claimName: archive}

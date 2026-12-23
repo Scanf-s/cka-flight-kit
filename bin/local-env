@@ -1,0 +1,35 @@
+# Source from a kit launcher with ROOT defined.
+cd "$ROOT"
+umask 077
+export CKA_HOME="$ROOT"
+export PATH="$ROOT/bin:/opt/homebrew/bin:/usr/local/bin:/Applications/Docker.app/Contents/Resources/bin:$PATH"
+export KUBECONFIG="$ROOT/runtime/kubeconfig.yaml"
+export HELM_KUBECONTEXT=k3d-cka-flight
+unset DOCKER_CONTEXT DOCKER_TLS_VERIFY DOCKER_CERT_PATH HELM_KUBEAPISERVER HELM_KUBETOKEN HELM_NAMESPACE KUBERNETES_MASTER
+if [[ -S "$HOME/.docker/run/docker.sock" ]]; then export DOCKER_HOST="unix://$HOME/.docker/run/docker.sock"; else export DOCKER_HOST="unix:///var/run/docker.sock"; fi
+NODES=(k3d-cka-flight-server-0 k3d-cka-flight-agent-0 k3d-cka-flight-agent-1)
+IMAGES=(docker.io/library/nginx:1.27-alpine docker.io/library/busybox:1.36.1 docker.io/library/redis:7-alpine)
+die(){ echo "$*" >&2; exit 1; }
+guard(){
+  [[ -s "$KUBECONFIG" ]] || die "Run ./connect.command first."
+  [[ "$(kubectl config current-context)" == k3d-cka-flight ]] || die "Wrong context. Stopped."
+  local api
+  api="$(kubectl config view --minify -o jsonpath='{.clusters[0].cluster.server}')"
+  [[ "$api" =~ ^https://(127\.0\.0\.1|localhost):[0-9]+$ ]] || die "Expected a loopback API endpoint. Stopped."
+}
+check_nodes(){
+  kubectl wait --for=condition=Ready node/"${NODES[0]}" node/"${NODES[1]}" node/"${NODES[2]}" --timeout=120s
+  kubectl get nodes -o custom-columns=NAME:.metadata.name,VERSION:.status.nodeInfo.kubeletVersion,ARCH:.status.nodeInfo.architecture
+  kubectl version -o json | python3 -c 'import sys,json; v=json.load(sys.stdin)["serverVersion"]["gitVersion"];print("Server:",v);sys.exit(0 if v.startswith("v1.37.") else "Expected Kubernetes v1.37")'
+}
+connect(){
+  mkdir -p runtime
+  local tmp
+  tmp="$(mktemp "$ROOT/runtime/config.XXXXXXXX")"
+  if ! k3d kubeconfig get cka-flight > "$tmp" || ! (export KUBECONFIG="$tmp"; guard); then
+    rm -f "$tmp"; die "Cannot connect to cka-flight. Check Docker Desktop and k3d cluster list."
+  fi
+  chmod 600 "$tmp"
+  mv "$tmp" "$KUBECONFIG"
+  guard
+}

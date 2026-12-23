@@ -1,0 +1,9 @@
+apiVersion: v1
+kind: Pod
+metadata: {name: selected}
+spec:
+  nodeSelector: {flight: "yes"}
+  containers:
+  - name: nginx
+    image: nginx:1.27-alpine
+    imagePullPolicy: Never

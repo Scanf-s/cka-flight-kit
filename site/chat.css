@@ -1,0 +1,69 @@
+#coach[hidden],#coachButton[hidden]{display:none}
+#coachButton{color:var(--blue);background:var(--wash);border-color:transparent;font-weight:680;white-space:nowrap}
+#coachButton[aria-expanded=true]{background:var(--btn);color:#fff}
+#coachButton:disabled{color:var(--dim)}
+body{--tutor-width:clamp(375px,31vw,460px)}
+#coach{position:fixed;right:0;top:0;bottom:0;z-index:11;width:min(100%,var(--tutor-width));background:var(--card);border-left:1px solid var(--line);box-shadow:-4px 0 22px #10284a0c;display:flex;flex-direction:column;overflow:auto;overscroll-behavior:contain}
+.ai-head,.ai-foot{padding:18px 20px;flex:none}
+.ai-head{border-bottom:1px solid var(--line)}.ai-head .eyebrow{margin-bottom:2px;font-size:11px}
+#coach button{padding:7px 10px;font-size:13px}
+#coach .flex{gap:5px}
+#coach .ai-line{margin:11px 0 12px;color:var(--dim);font-size:13px}
+#aiState[data-ready=yes]{color:var(--green)}
+#aiState[data-ready=yes]:before{content:'';display:inline-block;width:7px;height:7px;border-radius:50%;background:currentColor;margin-right:7px}
+#aiState{flex:1}
+.ai-label{position:absolute;clip-path:inset(100%);width:1px;height:1px;overflow:hidden}
+#aiLab{padding:9px;background:var(--bg);min-width:0;white-space:nowrap;text-overflow:ellipsis}
+#aiLog{padding:19px;overflow:auto;min-height:145px;flex:1 1 auto;background:var(--bg);scrollbar-width:thin;overscroll-behavior:contain}
+#aiLog .ai-welcome{margin:5px 0 19px;padding-right:15px;font-size:16px}
+#aiLog .suggest{color:var(--blue);margin:5px 0;display:block;text-align:left;width:100%;font-size:14px;padding:11px 12px;font-weight:500}
+.ai-question,.ai-reply,.ai-pending{padding:12px 15px;margin:0 0 12px;line-height:1.7;font-size:14px;overflow-wrap:anywhere}
+.ai-question{white-space:pre-wrap;width:fit-content;max-width:92%;margin-left:auto;background:var(--btn);color:white;border-radius:15px 15px 3px 15px}
+.ai-reply,.ai-pending{border:1px solid var(--line);background:var(--card);border-radius:15px 15px 15px 3px}
+.ai-reply .answerText{white-space:pre-wrap}
+.ai-reply details{padding:0 9px;font-size:13px}.ai-reply summary{padding:9px 0}
+.ai-reply blockquote{margin:5px 0 10px;white-space:pre-line;word-break:normal}
+.ai-reply .code{margin-top:6px}.ai-reply pre{padding:10px;line-height:1.5;white-space:pre-wrap;overflow-wrap:anywhere}
+.ai-reply .eyebrow{font-size:11px}
+.ai-pending{color:var(--dim)}
+.ai-foot{border-top:1px solid var(--line);padding-bottom:max(14px,env(safe-area-inset-bottom))}
+.ai-foot textarea{margin:9px 0;resize:vertical;max-height:24vh;font-size:14px;line-height:1.5}
+.ai-foot .caption{font-size:12px;line-height:1.45}
+#aiModes button[aria-pressed=true]{color:var(--blue);background:var(--wash);border-color:var(--blue)}
+#toast{z-index:15}
+@media(min-width:1060px){
+ body.with-coach{padding-right:var(--tutor-width)}
+ body.with-coach .desk{grid-template-columns:minmax(188px,24%) minmax(0,1fr);gap:14px}
+ body.with-coach .rail .row{padding:12px 10px}
+ body.with-coach .lesson{padding:20px}
+ body.with-coach .hero:before{left:42%;background-size:auto 100%;mask-image:linear-gradient(90deg,transparent,black 30%)}
+ body.with-coach .hero p{max-width:52%}
+ body.with-coach .tools{gap:6px}
+ body.with-coach nav a{padding:8px 10px}
+}
+@media(min-width:1060px) and (max-width:1510px){
+ body.with-coach nav svg{display:none}
+ body.with-coach nav a{padding:7px;font-size:14px}
+ body.with-coach .cols{grid-template-columns:1fr}
+ body.with-coach .brand{font-size:17px}
+ body.with-coach .bar{gap:5px}
+}
+@media(min-width:1060px) and (max-width:1270px){
+ body.with-coach .bar{flex-wrap:wrap;padding:9px 0}
+ body.with-coach nav{width:100%;order:3;justify-content:space-between}
+ body.with-coach .rail{top:120px;max-height:calc(100vh - 140px)}
+ body.with-coach .hero:before{left:56%}
+}
+@media(max-width:1059px){
+ #coach{box-shadow:-10px 0 35px #10284a25}
+ .tools{gap:6px}
+ nav a{padding:6px}
+}
+@media(max-height:760px){
+ .ai-head,.ai-foot{padding:10px 14px}
+ #coach .ai-line{margin:5px 0}
+ #aiLog{padding:12px}
+ #aiInput{height:67px}
+ .ai-head .eyebrow{display:none}
+}
+@media(max-width:430px){.bar .brand{font-size:14px}.bar .brand img{width:24px}#coachButton{padding:7px}#coachButton svg{display:none}#clock{font-size:11px}}

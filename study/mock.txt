@@ -1,0 +1,118 @@
+troubleshooting|8|10|Portal availability|Restore portal to two Ready replicas. Retain an HTTP readiness probe on port 80. Keep its image and labels.|Running과 Ready를 구분하고 이벤트에서 응답 코드를 확인하세요.|m describe pods -l app=portal
+m patch deploy portal --type=json -p '[{"op":"replace","path":"/spec/template/spec/containers/0/readinessProbe/httpGet/path","value":"/"}]'|m rollout status deploy/portal --timeout=90s
+m get deploy portal -o jsonpath='{.status.readyReplicas} {.spec.template.spec.containers[0].readinessProbe}'|Ready 2개, HTTP 경로 / 및 포트 80을 유지한다.
+---
+troubleshooting|8|9|Store outage|Restore HTTP from probe to http://store:8080 using the existing catalog Pod. Keep the Service name, ClusterIP and client-facing port. Do not edit the Pod.|EndpointSlice가 비었는지 본 다음 연결 포트도 확인하세요.|m get pods --show-labels
+m get svc store -o yaml
+m patch svc store --type=merge -p '{"spec":{"selector":{"app":"catalog"},"ports":[{"port":8080,"targetPort":80}]}}'|m get endpointslices -l kubernetes.io/service-name=store
+m exec probe -- wget -T 4 -qO- http://store:8080|catalog 주소와 80번 포트가 표시되고 nginx 페이지가 반환된다.
+---
+troubleshooting|7|9|Ledger scheduling|Diagnose ledger and get its replica running on any eligible node. Do not modify nodes or add tolerations. Preserve the image.|FailedScheduling 이벤트의 조건을 템플릿과 대조하세요.|m describe pods -l app=ledger
+m patch deploy ledger --type=merge -p '{"spec":{"template":{"spec":{"nodeSelector":null}}}}'|m rollout status deploy/ledger --timeout=90s
+m get pods -l app=ledger -o wide|ledger가 스케줄되어 1/1 Ready다.
+---
+troubleshooting|7|8|Worker restarts|Recover worker without changing the image. Identify its previous exit message. Have its container print ready and then sleep for 86400 seconds.|재시작 직전 로그와 command를 살펴보세요.|m logs deploy/worker --previous
+m patch deploy worker --type=json -p '[{"op":"replace","path":"/spec/template/spec/containers/0/command","value":["sh","-c","echo ready; sleep 86400"]}]'|m rollout status deploy/worker --timeout=90s
+m logs deploy/worker
+m get pods -l app=worker|이전 로그는 missing input, 새 로그는 ready이며 새 Pod가 반복 종료되지 않는다.
+---
+cluster|7|9|Least privilege|Create ServiceAccount auditor, Role inspect and RoleBinding inspect. Grant only get, list and watch on pods in the exam namespace. Prove that delete is denied.|네임스페이스 범위와 주체의 전체 이름을 확인하세요.|m create sa auditor
+m create role inspect --verb=get,list,watch --resource=pods
+m create rolebinding inspect --role=inspect --serviceaccount="$M:auditor"|m get role inspect -o yaml
+m auth can-i list pods --as="system:serviceaccount:$M:auditor"
+m auth can-i delete pods --as="system:serviceaccount:$M:auditor"|pods에 세 동사만 있다. list는 yes, delete는 no다.
+---
+cluster|6|7|Local release|Install labs/chart as release jet with one replica. Upgrade it to two replicas, leaving revision 2 deployed. Use no remote repositories.|Helm은 m 함수의 네임스페이스를 상속하지 않습니다.|helm install jet labs/chart -n "$M"
+helm upgrade jet labs/chart -n "$M" --set replicaCount=2|helm history jet -n "$M"
+m rollout status deploy/jet --timeout=90s
+m get deploy jet|두 번째 리비전 deployed, 2/2 Ready다.
+---
+cluster|6|7|Overlay|Use the supplied Kustomize overlay under labs/kustomize to create flight-web. Save the rendered manifest to runtime/$M-overlay.yaml first. Keep the base unchanged.|렌더링 결과의 이름과 replicas를 먼저 확인하세요.|kubectl kustomize labs/kustomize/overlay > "runtime/$M-overlay.yaml"
+m apply -f "runtime/$M-overlay.yaml"|cat "runtime/$M-overlay.yaml"
+m rollout status deploy/flight-web --timeout=90s
+m get deploy flight-web|저장 파일과 실제 Deployment가 flight-web, replicas 2로 일치한다.
+---
+cluster|6|7|Configuration|Create ConfigMap route with DEST=WEST and Secret gate with CODE=A7. Load both as environment variables into all containers of batch without changing the image. Use references, not inline values.|kubectl set env에서 두 리소스를 순서대로 참조하세요.|m create configmap route --from-literal=DEST=WEST
+m create secret generic gate --from-literal=CODE=A7
+m set env deploy/batch --from=configmap/route
+m set env deploy/batch --from=secret/gate|m rollout status deploy/batch --timeout=90s
+m exec deploy/batch -- sh -c 'test "$DEST" = WEST && test "$CODE" = A7 && echo ok'
+m get deploy batch -o yaml|ok가 출력되고 valueFrom 두 개가 보인다.
+---
+network|7|8|Service discovery|Expose deployment edge as a ClusterIP named front, port 9000 to port 80. Resolve its service FQDN from probe and retrieve the home page.|Service 이름과 네임스페이스를 조합하세요. M10을 먼저 풀었다면 probe 라벨도 확인하세요.|m expose deployment edge --name=front --port=9000 --target-port=80|m exec probe -- nslookup "front.$M.svc.cluster.local"
+m exec probe -- wget -T 4 -qO- http://front:9000|네임스페이스 내부 FQDN 조회와 HTTP 요청이 모두 성공한다.
+---
+network|7|9|Ingress boundary|Restrict ingress to app=edge Pods using policy edge-only. Allow only TCP 80 from Pods labelled access=yes in this namespace. Prove deny and allow from probe, leaving probe allowed.|같은 네임스페이스의 podSelector를 사용하세요. 서비스 없이도 Pod IP로 검사할 수 있습니다.|m apply -f - <<'YAML'
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: {name: edge-only}
+spec:
+  podSelector: {matchLabels: {app: edge}}
+  policyTypes: [Ingress]
+  ingress:
+  - from:
+    - podSelector: {matchLabels: {access: "yes"}}
+    ports: [{protocol: TCP, port: 80}]
+YAML|ip=$(m get pods -l app=edge -o jsonpath='{.items[0].status.podIP}')
+m label pod probe access=no --overwrite
+sleep 4
+m exec probe -- wget -T 3 -qO- "http://$ip"
+m label pod probe access=yes --overwrite
+sleep 4
+m exec probe -- wget -T 3 -qO- "http://$ip"|첫 요청 실패, 두 번째 성공. 둘 다 성공하면 정책 전파와 CNI 지원을 확인한다.
+---
+network|6|7|Route schema|Create only a v1 HTTPRoute shop. Attach it to Gateway terminal in this namespace and route PathPrefix /shop to Service store on port 8080. Validate the spec only. No controller or Gateway is required.|parentRefs와 backendRefs의 역할을 구분하세요.|m apply -f - <<'YAML'
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata: {name: shop}
+spec:
+  parentRefs: [{name: terminal}]
+  rules:
+  - matches: [{path: {type: PathPrefix, value: /shop}}]
+    backendRefs: [{name: store, port: 8080}]
+YAML|m get httproute shop -o yaml|스펙의 부모 terminal, 경로 /shop, 대상 store:8080을 확인한다. Accepted는 채점하지 않는다.
+---
+workloads|5|6|Resource budget|On deployment batch set the nginx container's CPU and memory requests to 50m and 32Mi, limits to 200m and 96Mi. Preserve all existing configuration.|컨테이너 이름과 단위를 확인하세요.|m set resources deployment/batch -c nginx --requests=cpu=50m,memory=32Mi --limits=cpu=200m,memory=96Mi|m rollout status deploy/batch --timeout=90s
+m get deploy batch -o jsonpath='{.spec.template.spec.containers[0].resources}'|네 수치와 단위가 일치한다.
+---
+workloads|5|6|Periodic work|Create CronJob beacon, scheduled every 10 minutes, running echo alive using busybox:1.36.1. Trigger a one-off Job signal from it.|기다릴 필요 없이 CronJob에서 Job을 생성하세요.|m create cronjob beacon --image=busybox:1.36.1 --schedule='*/10 * * * *' -- echo alive
+m create job signal --from=cronjob/beacon|m get cronjob beacon
+m wait --for=condition=complete job/signal --timeout=60s
+m logs job/signal|주기는 */10 * * * * 이며 Job이 완료되고 alive가 출력된다.
+---
+workloads|5|6|Placement|Run a Pod pin using nginx:1.27-alpine on k3d-cka-flight-agent-1 via nodeSelector. Do not change any node or set nodeName directly.|기본 hostname 라벨로 선택하세요.|m apply -f - <<'YAML'
+apiVersion: v1
+kind: Pod
+metadata: {name: pin}
+spec:
+  nodeSelector: {kubernetes.io/hostname: k3d-cka-flight-agent-1}
+  containers:
+  - {name: nginx, image: "nginx:1.27-alpine", imagePullPolicy: Never}
+YAML|m wait --for=condition=Ready pod/pin --timeout=90s
+m get pod pin -o jsonpath='{.spec.nodeSelector} {.spec.nodeName}'|hostname 셀렉터와 실제 agent-1 배치를 확인한다.
+---
+storage|5|6|New claim|Create a ReadWriteOnce PVC named hold requesting 96Mi from local-path. Mount it at /data in a busybox:1.36.1 Pod named vol and write EAST into /data/city.|기존 labs/storage.yaml의 claim과 참조를 모두 바꾸세요.|sed -e 's/name: data/name: hold/g' -e 's/claimName: data/claimName: hold/' -e 's/128Mi/96Mi/' labs/storage.yaml > "runtime/$M-hold.yaml"
+m apply -f "runtime/$M-hold.yaml"
+m wait --for=condition=Ready pod/vol --timeout=90s
+m exec vol -- sh -c 'echo EAST > /data/city'|m get pvc hold -o wide
+m exec vol -- cat /data/city|hold는 96Mi RWO Bound, 파일 내용은 EAST이다.
+---
+storage|5|6|Persistent handoff|Write WEST to /mnt/code in writer. Replace only writer with a new Pod named reader using busybox:1.36.1. Mount the same archive claim read-only at /proof. Verify the content.|PVC를 보존하고 새 Pod의 volumeMounts에서 읽기 전용을 설정하세요.|m exec writer -- sh -c 'echo WEST > /mnt/code'
+m delete pod writer --grace-period=2
+m apply -f - <<'YAML'
+apiVersion: v1
+kind: Pod
+metadata: {name: reader}
+spec:
+  containers:
+  - name: reader
+    image: busybox:1.36.1
+    imagePullPolicy: Never
+    command: ["sleep","86400"]
+    volumeMounts: [{name: files, mountPath: /proof, readOnly: true}]
+  volumes:
+  - name: files
+    persistentVolumeClaim: {claimName: archive}
+YAML|m wait --for=condition=Ready pod/reader --timeout=90s
+m exec reader -- cat /proof/code
+m exec reader -- touch /proof/should-fail|WEST을 읽을 수 있고 쓰기는 Read-only file system 오류로 실패한다.

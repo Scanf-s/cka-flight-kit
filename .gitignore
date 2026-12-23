@@ -1,0 +1,18 @@
+# Local credentials, session keys, generated practice manifests and logs
+/runtime/
+**/kubeconfig*
+.env
+.env.*
+*.pem
+*.key
+*.p12
+*.log
+*.zip
+*.gguf
+*.safetensors
+.ollama/
+__pycache__/
+*.py[cod]
+.DS_Store
+.vscode/
+.idea/

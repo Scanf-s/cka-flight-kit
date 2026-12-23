@@ -1,0 +1,4 @@
+source "$CKA_HOME/bin/flight-bashrc"
+m(){ kubectl --context=k3d-cka-flight -n "$M" "$@"; }
+echo "m = kubectl -n $M • use helm -n \"\$M\" • exit when finished"
+PS1='$M:\w $ '
