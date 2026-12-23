@@ -31,6 +31,11 @@ with mock.patch.object(m,'api',return_value={'message':{'content':'테스트'}})
  call('/talk',400,body=dict(q,history=[['system','bad']]*4))
  call('/talk',400,body=dict(q,lab='M03'))
  call('/talk',400,body=dict(q,step=-1))
+ call('/talk',400,body=dict(q,lang='fr'))
+ r_en=json.loads(call('/talk',200,body=dict(q,lang='en',q='What about 500?')))
+ msg_en=api.call_args.args[2]['messages']
+ assert 'Current step:' in msg_en[-1]['content'] and 'in English' in msg_en[0]['content']
+ assert r_en['ref']['check']==m.CHECK07
 with mock.patch.object(b,'api',return_value={'models':['model']}) as api:
  call('/leave',403,body=b'invalid!')
  call('/leave',200,body=b'test-key')

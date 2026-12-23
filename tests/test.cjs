@@ -46,4 +46,31 @@ assert(nodes['#main'].innerHTML.includes('작업 공간 만들기'));
 await listeners.click({target:{closest:()=>({dataset:{a:action,id:'L01'}})},preventDefault(){}})
 }
 assert(nodes['#main'].innerHTML.includes('결과를')||nodes['#main'].innerHTML.includes('다시 생각해')||nodes['#main'].innerHTML.includes('정답입니다'))
-console.log('reload + learning step clicks OK')})()
+console.log('reload + learning step clicks OK')
+vm.runInContext(`
+S.lang='en';applyChrome();
+assert(home().includes('30-Hour CKA Study Plan'));
+for(const gid of ['guide0','guide1','guide2']){
+ const d=lookup[gid];assert(d.en&&d.en.text.length>200,gid);
+ assert(markdown(d).length>200,gid);
+ assert(docV(d,'title')===d.en.title);
+}
+S.mode='learn';let enSteps=0;
+for(const x of labs){
+ part=x.id;const l=labV(x,'lesson');
+ assert.equal(l,x.en.lesson);
+ for(let i=0;i<=l.steps.length+2;i++){
+  S.steps[x.id]=i;
+  if(i===1){S.picks[x.id]=1-l.correct;assert(practice().includes('Try again'));S.picks[x.id]=l.correct;assert(practice().includes('Correct'))}
+  const html=practice();assert(html.includes('Guided'));
+  if(i>1&&i<l.steps.length+2)enSteps++;
+ }
+ S.mode='solo';assert(practice().includes('Example answer'));S.mode='learn';
+}
+assert.equal(enSteps,110);
+S.test={until:Date.now()+7200000,marks:{},flag:[],i:0};
+part='M01';assert(mock().includes('Self-grading check command'));assert(!mock().includes('Example answer'));
+S.test.end=Date.now();assert(mock().includes('Example answer'));
+S.lang='ko';delete S.test;applyChrome();
+console.log('English mode: home, guides, 33 lessons (110 steps), mock exam OK');
+`,ctx)})()

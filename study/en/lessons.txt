@@ -1,0 +1,209 @@
+L01|Which cluster and what are we creating?|kubectl reads the current context from kubeconfig and sends requests to the API server. A Namespace separates resource names inside one cluster. A Pod groups containers placed together on one node. Here, we run a single nginx container.
+If you query the default namespace for web created in lab01, what happens?|web in lab01 is not visible|web appears from every namespace|Pod names are scoped per namespace. Use -n for one namespace and -A for all namespaces.
+@kubectl config current-context|Verify lab shell and target cluster|Run ./flight-shell.command from the kit folder first. Continue only when output is k3d-cka-flight.
+1|Create the workspace|ns is short for namespace. Confirm created. If you see AlreadyExists, confirm it came from an earlier lab run and continue.
+2|Request the nginx Pod|web is the Pod name and -n lab01 is the location. Never uses only the local image cache. created means the API server accepted the request.
+@kubectl -n lab01 wait --for=condition=Ready pod/web --timeout=90s|Wait until Ready|The scheduler picks a node and kubelet starts the container. Move on when condition met appears.
+=Confirm READY 1/1 and STATUS Running, then read the IP and NODE. Which flag would you change to look up a Pod in another namespace?
+L02|Who actually runs the Pod?|The API server receives requests, and the scheduler assigns unscheduled Pods to a node. That node's kubelet asks the container runtime to start the container. Controllers reduce the gap between desired and current state. In a typical kubeadm cluster, etcd stores cluster state.
+In K3s, if you do not see a scheduler Pod, does that mean the scheduler is broken?|You cannot tell from that alone|It is always broken|K3s can run several control-plane components inside a single process.
+3|Check the API server address|Verify the cluster URL points to a local address. Success confirms you can talk to the API server.
+1|Read node names and roles|Compare names, status, and versions for the control-plane node and the two agents.
+2,4|Separate running Pods from API types|The first command shows live Pod instances, and the second lists API resource kinds supported by the server. Find CoreDNS too.
+=Read the healthy checks from readyz and describe the API server, scheduler, and kubelet roles in request order.
+L03|Where do values go in YAML?|A Deployment's spec describes the desired rollout state. Inside it, template defines the Pod blueprint. Per-container resources belong under each entry in template.spec.containers.
+Does --dry-run=client -o yaml create a Deployment in the cluster?|No, it only prints YAML|Yes, it saves the object in the cluster|Client dry-run generates manifests locally. Use --dry-run=server for server-side validation.
+1|Inspect the field path|Compare types and descriptions for requests and limits in the explain output.
+2|Save a draft manifest|The path after > receives the YAML. This command overwrites any existing draft with the same name.
+=Find image and resources under containers in the file, and point to the exact indentation where requests belongs.
+L04|Who keeps the Pod count steady?|A Deployment manages a Pod template and desired replica count. It creates a ReplicaSet, which selects Pods by label to match the count. Moving to a new template is called a rollout.
+If one managed Pod disappears, what happens?|The ReplicaSet creates a replacement|The Deployment is deleted too|The desired state remains replicas 3, so the controller requests a new Pod.
+1|Prepare the shared namespace|Keep lab04, because later networking labs reuse it.
+2|Request three replicas|This creates web with replicas 3, container name nginx, and Pod label app=web.
+3|Watch the rollout|Success means the updated replicas are available. On timeout, inspect events with describe pod.
+=Confirm Deployment READY is 3/3 and trace the web -> web-hash -> web-hash-suffix relationship.
+L05|How far back do you roll a stuck rollout?|Requires L04. When a Pod template changes, the Deployment creates a new revision. Keeping old ReplicaSets lets you roll back a failed template.
+What happens when you combine Never with an uncached image?|ErrImageNeverPull occurs|Kubernetes pulls from a remote registry|Never forbids pulling, letting you reproduce pull failures offline.
+1,2|Record a healthy revision|Change only the pull policy and wait for completion. Do not continue until it succeeds.
+3|Apply an invalid image|Switch to a nonexistent image to trigger a new ReplicaSet.
+4,5|Gather failure evidence|Read Events on the new Pod. Explain why old Pods stay Running while the new Pod waits.
+6|Restore the last healthy revision|undo reapplies the previous Pod template.
+=rollout status must succeed. Explain why deleting one Pod alone would not fix the issue.
+L06|One-shot tasks vs scheduled tasks|A Job manages a task that should run to completion. A CronJob creates Jobs on a schedule. Read task output from logs of the Pod created by the Job.
+What is the status of a Pod whose echo hello exits cleanly?|Completed|CrashLoopBackOff|Exit code 0 means success. A batch task does not need to stay Running like a server.
+1,2|Run a one-shot Job|Arguments after -- execute inside the container. The Job is named once.
+3|Schedule every five minutes|*/5 in the first field means every five minutes. A Job may not appear immediately after creating the CronJob.
+=Verify completion count and the hello log for once, then read the CronJob SCHEDULE.
+L07|Why a Running Pod receives no traffic|A readiness probe checks whether a Pod is ready for traffic. Standard Services exclude unready Pods. A liveness probe triggers restarts after repeated failures.
+If only the readiness probe keeps failing, will the container restart?|It can keep running|It always restarts|Readiness failure changes only Ready state. Restarts depend on separate conditions.
+1,2|Create a Pod with a bad probe path|Check whether httpGet.path in labs/fault-readiness.yaml matches the real nginx path.
+3|Inspect Events|Wait a few seconds and look for HTTP 404 and Unhealthy. Rerun the command if events have not appeared yet.
+4|Write a fixed manifest|sed replaces /wrong-path with /. The original lab file stays untouched.
+5,6|Replace only the broken Pod|Probe fields on a standalone Pod cannot be edited in place, so recreate only this Pod.
+=Recheck the Ready condition and name the field that resolved the 404.
+L08|How do settings reach a container?|ConfigMaps hold general settings and Secrets hold sensitive values. envFrom imports keys from the referenced object as container environment variables. TOKEN here is for practice only.
+If you change a value injected via envFrom, does a running process see it immediately?|No, a new container start is required|Yes, it updates immediately|Environment variables are set at container startup. Base64 in Secrets is not encryption.
+1,2|Create the ConfigMap first|Note key MODE and value flight inside settings.
+3|Create the practice Secret|During verification, do not print the TOKEN value directly.
+4|Run the Pod referencing both|Check that configMapRef and secretRef in labs/env-pod.yaml point to names in the same namespace.
+=MODE prints flight. The TOKEN check exits silently on success. Run echo $? immediately to confirm 0.
+L09|What do the scheduler and runtime look at?|Requires L04. requests are reserved for scheduling. limits cap runtime usage. 100m CPU is 0.1 core, and 32Mi is 32 mebibytes of memory.
+Which value does the scheduler compare against available node capacity by default?|requests|Recent actual usage|Even if live usage is low, high reserved requests can block scheduling.
+@kubectl -n lab04 get deploy web -o yaml|Check container name and existing values|Find nginx under spec.template.spec.containers and read its resources section.
+1|Set requests and limits|-c nginx limits the change to one container and creates a new Pod template.
+@kubectl -n lab04 rollout status deploy/web --timeout=90s|Verify the rollout completes|Compare all four values once the update finishes.
+=Confirm CPU is 100m/200m and memory is 32Mi/64Mi for requests/limits.
+L10|Guiding a Pod onto a specific node|Node labels describe node traits. A Pod's nodeSelector allows scheduling only on nodes matching every specified key and value.
+What happens if no node matches the nodeSelector?|The Pod stays Pending|It schedules on a random node|nodeSelector is a strict requirement.
+1,2|Find the practice node|Confirm the name of agent-0. Apply node changes only on this dedicated cluster.
+@kubectl get nodes -L flight|Check existing labels|Do not overwrite an unexpected existing flight label. Skip labeling if agent-0 already shows yes.
+3|Label agent-0|Label values are strings. Wrap yes in quotes in YAML.
+4|Request the constrained Pod|Check nodeSelector in labs/node-selector.yaml. Keep the label for L11.
+=Confirm selected runs on agent-0. If it stays Pending, check describe events.
+L11|Reading taints and tolerations together|Requires L10. A taint tells a node to reject Pods that do not match it. A toleration lets a Pod ignore that rejection, while nodeSelector restricts the destination.
+Does a toleration alone force a Pod onto that tainted node?|No, it can still land on other nodes|Yes, it always goes to that node|Toleration and selection are different mechanisms. NoSchedule does not evict existing Pods.
+1|Block new scheduling|Apply the practice taint to agent-0. Even if you stop early, run the cleanup command at the end.
+2|Submit the Pod with a toleration|Check key, value, effect, and nodeSelector inside toleration.yaml.
+3,4|Confirm placement|Verify tolerated is Ready and running on agent-0.
+5|Remove the taint you added|The trailing minus sign removes the taint. Leave all other taints untouched.
+=Explain why selected and tolerated run on the same node. Confirm the practice taint is gone from kubectl describe node k3d-cka-flight-agent-0.
+L12|Keeping one address as Pods come and go|Uses web from L04. Pod IPs change when Pods are replaced. A Service provides a stable virtual address and selects Pods by label. Check target addresses and ports in EndpointSlice.
+Clients connect to 8080 and nginx listens on 80. What is targetPort?|80|8080|port is exposed by the Service, and targetPort is the backend container port.
+@kubectl -n lab04 get pods --show-labels|Verify target labels|Find the shared label app=web on the three nginx Pods.
+1|Create the Service|expose copies the Deployment selector. The default Service type is ClusterIP.
+2|Read the virtual address|Confirm ClusterIP and 8080/TCP. This address is reachable inside the cluster.
+=EndpointSlice PORTS should be 80, and ENDPOINTS should list the ready Pod IPs. Compare with the Service port.
+L13|Separating DNS lookup from HTTP traffic|Requires L12. Pods in the same namespace reach a Service using the short name web. Cluster DNS returns an IP first, then TCP and HTTP follow.
+If nslookup succeeds, does that guarantee HTTP to nginx works?|No, HTTP must be tested separately|Yes, it always connects|A name can resolve properly even if backends are missing or targetPort is wrong.
+1,2|Create a test client|BusyBox stays alive via sleep. exec runs commands inside the running container.
+3|Resolve the name to an IP|Distinguish the DNS server address from the answer for web. Compare the answer with the ClusterIP from L12.
+4|Test the HTTP layer|wget -O- prints the response body to stdout. Use Service port 8080.
+=Seeing Welcome to nginx! confirms traffic reached the backend. Keep client for later labs.
+L14|When a Service loses all its backends|Requires L13. A Service selector must match Pod labels for addresses to appear in EndpointSlice. DNS registration is independent of that match.
+If the selector is wrong, what disappears first?|Target Pod addresses|The Service DNS name|The Service still exists, but no Pod matches its label selector.
+1|Inject a selector fault|Change app to wrong. Leave the Pods untouched.
+2,3|Compare both resources|After a few seconds, compare EndpointSlice addresses with live Pod labels. Rerun if old addresses still show.
+4|Repair the selector|Change app back to web and wait briefly for ready addresses to return.
+=Retry the HTTP request from client. Explain why no Pod needed a restart.
+L15|When endpoints exist but connections fail|Start from the repaired state of L14. Even with addresses in EndpointSlice, a process must listen on targetPort. Keep client port and backend port separate.
+Changing targetPort to 81 breaks which value?|Backend port recorded in EndpointSlice|DNS search domain|Labels and DNS stay valid, but traffic goes to port 81 where nginx is not listening.
+1|Inject a port fault|0 in the JSON Patch path targets the first entry in ports.
+@kubectl -n lab04 get endpointslices -l kubernetes.io/service-name=web|Read address and port together|Confirm endpoints exist and PORTS shows 81.
+2|Reproduce the failure|Connection refused or timeout is expected. Failure is the goal of this step.
+3|Restore the real backend port|Restore nginx's default port 80 and wait for propagation.
+=After 8080 succeeds again, note the different observations between L14 and L15.
+L16|Restricting traffic with NetworkPolicy|Requires client from L13 and healthy web. NetworkPolicy first selects which Pods to isolate, then lists allowed peers and ports. Multiple policies combine additively.
+Who does the top-level podSelector select?|The web Pods being protected|The client sending requests|podSelector under ingress.from chooses allowed sources in the same namespace.
+@cat labs/netpol.yaml|Check both selectors|Target is app=web, allowed source is access=allowed, and allowed backend port is 80.
+1,2,3|Observe unlabeled traffic|Timeout is expected on a first run. On repeats, check whether client already has an access label.
+4,5,6|Change only the allow condition|Add the label to client and send the same request. The nginx page should appear.
+=Observe both blocked and allowed traffic. If both behave the same, check propagation, other policies, or CNI enforcement.
+L17|How traffic flows through Gateway API|GatewayClass names an implementation and Gateway defines listeners. HTTPRoute maps requests to a backend Service. This lab references the Service from L12.
+Once these resources exist, is external HTTP traffic live right away?|No, a controller and data plane are needed|Yes, CRDs alone handle routing|CRDs only define API schemas. This kit has no Gateway controller installed.
+1|Verify available APIs|Check gatewayclasses, gateways, httproutes, and their namespace scope.
+@cat labs/gateway.yaml|Trace the request path|Follow HTTP 80 -> /demo -> Service web 8080. Notice parentRefs and backendRefs point in opposite directions.
+2|Validate schema on the server|dry-run does not persist objects. Fix any field name or API version errors first.
+3|Apply practice resources|This creates the cluster-scoped practice GatewayClass plus Gateway and HTTPRoute in lab04.
+=Inspect the stored fields. Schema validation and creation are the success criteria here.
+L18|Referencing a backend across namespaces|Permission to attach a Route to a shared Gateway is managed separately from permission to reference a Service in another namespace.
+If the backend Service lives in payments, where should ReferenceGrant go?|In payments|Only where HTTPRoute lives|The target owner grants permission. Gateway listener allowedRoutes is checked separately.
+-|Separate the three roles|Search docs for multiple-ns. Note the Gateway owner, Route author, and Service owner.
+-|Check parent attachment|Read Route parentRefs and Gateway listener allowedRoutes to see if the Route namespace is allowed.
+-|Check backend references|In ReferenceGrant docs, confirm from specifies requesting kind and namespace while to lists allowed target kinds.
+=Explain a case where Route attachment succeeds but the backend reference is denied.
+L19|Separating Pod lifetime from data lifetime|A PVC is a storage request and a PV is the backing volume. A StorageClass defines provisioning. The Pod references the PVC and mounts the volume at a path.
+With WaitForFirstConsumer, does creating only a PVC guarantee immediate Bound status?|No, it can wait for a Pod to use it|Yes, it binds immediately|Kubernetes can wait until a Pod's node is chosen before provisioning the volume.
+@cat labs/storage.yaml|Trace from claim to mount path|Find PVC data, claimName data, the volume name, and /data.
+1,2|Create PVC and consumer|Apply both objects in lab19. ReadWriteOnce allows read/write mount from one node.
+3,4|Write directly to the volume|After the Pod is Ready, create /data/file inside the container. Redirection inside quotes runs in the Pod.
+=Confirm the PVC is Bound and /data/file contains durable. Keep the PVC for L20.
+L20|Proving data survives Pod replacement|Requires L19. Recreating a Pod with the same name produces a new UID. Reattaching the existing PVC lets the new Pod read the original volume data.
+Which resource must you keep in this experiment?|PVC data|The old Pod UID|This proves volume lifetime is separate from Pod lifetime. Deleting a local-path PVC can remove data.
+@kubectl -n lab19 get pod vol -o jsonpath='{.metadata.uid}'|Record the old UID|Save the output. Verify you can read the file from L19 first.
+1|Delete only the Pod|Target only Pod vol. Do not delete the PVC.
+2,3|Recreate from the same manifest|The new Pod attaches the existing claim. Wait until Ready.
+@kubectl -n lab19 get pod vol -o jsonpath='{.metadata.uid}'|Compare the new UID|The name is still vol, but the UID must differ.
+=Verify both durable content and a changed UID to prove persistence across replacement.
+L21|Different reasons a PVC stays Pending|Requires lab19 from L19. Both a missing StorageClass and waiting for a first consumer show Pending. Use Events and volumeBindingMode to tell them apart.
+After switching to local-path, can a claim still stay Pending without a consumer?|Yes|No, that is always an error|With WaitForFirstConsumer, having no consumer Pod is a normal reason to wait.
+1,2|Inspect the invalid class|Look for not-a-storageclass in Events for bad. Confirm it is unbound and is the practice claim.
+@kubectl get storageclass|Compare real classes|Verify local-path exists and uses WaitForFirstConsumer.
+3,4,5|Replace only the unbound practice claim|Replace bad, which holds no data. Keep the existing data PVC. storageClassName is normally immutable.
+=Explain how the StorageClass and Events changed for bad. Before a consumer exists, Bound is not required.
+L22|Who can act on which resources?|A ServiceAccount is a workload identity. A Role defines allowed resources and verbs, and a RoleBinding attaches that Role to a subject.
+Does creating a Role alone give viewer permissions?|No, a binding is required|Yes, it applies automatically in the same namespace|Role rules and subjects are managed separately.
+1,2|Create the identity|Create viewer in lab22 and note its full ServiceAccount name.
+3|Write read-only rules|get reads one item, list reads collections, and watch streams updates. Exclude delete.
+4|Bind the Role to the subject|--serviceaccount takes the namespace and account name pair.
+=Confirm list returns yes and delete returns no for the same identity. The nonzero exit code on delete is expected.
+L23|How Helm tracks release history|A Chart holds templates and default values. An installed instance rendered with values is a release. Changes inside one release are tracked as revisions.
+After install (revision 1) and one upgrade (revision 2), rolling back to revision 1 creates which latest revision?|3|1|Restoring an earlier configuration is recorded as a new revision.
+@helm template flight labs/chart|Render before installing|Inspect the Deployment name, image, and replicas without any remote repository.
+1,2|Install the local chart|Keep namespace lab23 and release flight distinct. Start fresh.
+3|Increase replicaCount|--set overrides default values. Check kubectl -n lab23 get deploy to confirm 2.
+4|Roll back to revision 1|Previous config is reapplied, returning replicas to 1.
+=Check both the latest revision in helm history and the Deployment's desired replica count.
+L24|Reusing shared YAML across environments|Kustomize reads a shared base and applies changes from an overlay. Here we change only resource name and replicas without editing the base.
+Does kubectl kustomize apply changes to the API server?|No, it only prints YAML|Yes, it applies immediately|Rendering and applying are separate steps. Use apply -k to apply.
+@cat labs/kustomize/overlay/kustomization.yaml|Predict the changes|Check namePrefix plus replicas name and count. Confirm the original name is web.
+1,2|Render the output|Verify metadata.name becomes flight-web and spec.replicas becomes 2.
+3|Apply the overlay directory|Pass the directory path after -k instead of individual files.
+=Confirm flight-web targets 2 replicas in lab24. Compare this approach with changing values in Helm.
+L25|Adding a new API kind|A CustomResourceDefinition registers an API group, version, kind, schema, and scope. A Custom Resource is an object following that schema. A separate controller is required to act on desired state.
+Does saving a FlightNote object automatically create a Pod?|Not here|Yes, CRDs always create Pods|Registering a schema only lets the API server store objects. Implementation logic is separate.
+@cat labs/crd.yaml labs/cr.yaml|Match definition and object|Compare study.example/v1, FlightNote, Namespaced, and the spec.topic type.
+1,2|Register the API|The CRD itself is cluster-scoped, while FlightNote objects live in lab25.
+3,4|Create an instance once ready|Wait for Established first to avoid a race between API registration and object creation.
+=Confirm first appears in the list, and state one sentence each for what a CRD and a controller do.
+L26|Clues left by a restarted process|CrashLoopBackOff means Kubernetes waits longer between restarts after repeated exits. Find the real cause in exit codes, logs, and the container command.
+If the current container log is empty, what should you check first?|logs --previous|The Service ClusterIP|Logs from the crashed container remain in the Pod until the Pod is deleted.
+1,2|Trigger an intentional failure|exit 1 in labs/fault-crash.yaml causes a nonzero exit. Confirm RESTARTS is at least 1 in kubectl -n lab26 get pod crash.
+3,4|Gather evidence|Link the intentional fault message with Exit Code 1 under Last State. If logs are empty, wait for one more restart.
+5,6|Replace only the practice Pod|Keep the image the same and replace the exiting command with sleep.
+=Confirm Ready status and no further restarts. If this were a Deployment, where would you apply the fix?
+L27|Why a Pending Pod has no node|When a Pod is not scheduled yet, it may have no container logs. Check NODE and PodScheduled conditions first, then read scheduler events for blocked constraints.
+If NODE is empty and you see FailedScheduling, where should you look first?|Node labels and scheduling constraints|Previous container logs|The problem occurred before any container started.
+1,2|Create an impossible constraint|Locate the flight-impossible key in the lab YAML.
+3|Read the scheduler message|Look for selector mismatch in FailedScheduling. Rerun after a moment if needed.
+@kubectl get nodes -L flight-impossible|Compare with real labels|Confirm no node has that label. Do not add random labels to nodes.
+4,5|Remove the constraint on this Pod|Recreate pending without the nodeSelector.
+=Confirm a node is assigned and status becomes Running. Note why the starting point differed from L26.
+L28|Blocking new Pods before maintenance|cordon removes a node from scheduling for new normal Pods. drain also evicts existing workloads. Here we practice only cordon and uncordon.
+Does cordoning a node automatically move already-running Pods?|No, existing Pods stay|Yes, they move immediately|Cordon changes only future scheduling. Evicting existing Pods is a separate step.
+1|Check initial state|Confirm agent-0 is Ready and not already SchedulingDisabled.
+2,3|Observe cordoned state|Look for Ready,SchedulingDisabled. Distinguish this from NotReady caused by a node fault.
+@kubectl get pods -A --field-selector spec.nodeName=k3d-cka-flight-agent-0|Observe existing Pods|Only list Pods. Do not modify workloads owned by other tasks.
+4|Always uncordon afterward|Restore agent-0 before moving on to the next lab.
+=Confirm all three nodes are Ready and SchedulingDisabled is gone from agent-0.
+L29|Separating DNS failure from a bad name|Requires client from L13. Short names rely on Pod search domains. A Service FQDN contains name, namespace, svc, and cluster domain.
+If a single nonexistent name fails, does that mean CoreDNS is down?|Test a known-good name first|Restart CoreDNS immediately|Comparing against a known-good Service separates typos from cluster-wide DNS failures.
+1|Query a missing name|Observe NXDOMAIN or a similar failure. Contrast a missing-name response with a timeout.
+@kubectl -n lab04 exec client -- nslookup web|Query the short name|Verify web resolves and note its returned IP.
+2|Compare with the FQDN|Both responses should return the same Service IP. cluster.local is the domain here.
+3,4|Inspect CoreDNS health|Check CoreDNS status and recent logs in kube-system. Default logs do not print every query.
+=Once the valid name succeeds, write down why one bad lookup did not indicate a DNS outage.
+L30|Order of steps to bootstrap with kubeadm|Plan for a separate Linux VM. kubeadm initializes the control plane and joins nodes. Runtime, kubelet, and networking require separate preparation.
+If kubeadm init finishes but CoreDNS stays Pending, what should you check first?|The Pod network plugin and node status|An app Service port|Without a CNI plugin, Pod networking and node readiness remain incomplete.
+-|List prerequisites|Find Installing kubeadm in the docs and list runtime, hostname, ports, swap, cgroup, and version requirements.
+-|Order init and networking|Note what kubeadm init, admin kubeconfig setup, and CNI installation each accomplish. Do not run example tokens.
+-|Plan worker join and verification|Verify where the join API address and bootstrap token come from. Define Ready nodes and CoreDNS as success criteria.
+=Without looking at the docs, write the sequence from init through worker join, then compare. Do not run on K3s.
+L31|Why upgrades move one minor version at a time|Plan for a separate Linux VM. Version skew rules limit gaps between API server, kubelet, and other components. Upgrade control plane first, then workers, verifying at each step.
+Which upgrades first, control plane or workers?|Control plane|Worker kubelet first|Check version policy so worker kubelets never jump ahead of the API server they connect to.
+-|Pre-upgrade checklist|Note current version, target patch, backups, capacity, disruption budgets, and release notes.
+-|Control plane plan|Compare kubeadm upgrade, plan/apply on the first control plane node, and upgrade node on additional nodes. Check CNI notes too.
+-|Per-node sequence|In Upgrading Linux nodes, confirm kubeadm, upgrade node, drain, kubelet/kubectl update, restart, and uncordon order.
+=List the exit criteria before moving to the next node: version, Ready, system Pods, and app health.
+L32|Diagnosing when the API server is unreachable|Plan for a separate kubeadm Linux VM. kubelet runs static Pods from local manifests. Host logs and CRI status stay accessible even when the API server is down.
+When kubectl cannot connect at all, what tools remain?|journalctl and crictl|Only kubectl logs|systemd and container runtime tools on the host do not depend on the API server.
+-|Separate client from service issues|Plan how to inspect kubeconfig target and error type first. Distinguish connection refused from auth failure.
+-|Order host checks|Document why you check kubelet status, journalctl logs, crictl ps -a, and exited container logs on the VM.
+-|Plan manifest inspection|Check kubelet staticPodPath against /etc/kubernetes/manifests. Keep backups outside the watched directory and compare args and cert paths.
+=Write one log clue that separates an API server failure from an etcd connection failure.
+L33|What to verify before restoring etcd|Plan for a separate Linux VM. etcd holds cluster object state. Snapshots do not copy application files inside PVs. Also distinguish expired certs from store corruption.
+Does restoring an etcd snapshot also roll back files inside PVs?|Volume data needs separate backups|All external files roll back automatically|Kubernetes volume objects and actual storage data live in different places.
+-|Identify backup inputs|Find roles for etcd endpoint, CA, client cert, and client key in the docs. Do not save real credentials in notes.
+-|Separate backup from verify|Verify snapshot save and status tools matching your etcd version. Plan to record integrity, revision, and storage location.
+-|Write an isolated restore plan|Order stopping API writes, version-specific restore flags, new data dir, matching static Pod host mounts and flags, and post-restore checks.
+-|Check certs separately|In kubeadm certs docs, compare check-expiration output with externally managed certificates.
+=Explain the backup tool, restore tool, API recovery criteria, and separate volume backup plan.

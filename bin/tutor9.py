@@ -1,13 +1,16 @@
 """Read-only lesson context for a separate local tutor. Never serve the kit directory."""
 import json, re, secrets, subprocess, sys, threading
 from http.server import BaseHTTPRequestHandler,ThreadingHTTPServer
-from try9 import ROOT, SYSTEM, CHECK07, RULE07, engine, chat
+from try9 import ROOT, SYSTEM, SYSTEM_EN, CHECK07, RULE07, RULE07_EN, engine, chat
 data=json.loads((ROOT/'site/data.js').read_text('utf-8').strip().split('=',1)[1].rstrip(';'))
 labs={x['id']:x for x in data['labs']}
 docs={d['id']:d for d in data['docs'] if d['repo']!='Flight Kit' and d['group']!='examples'}
 modes={'hint':'정답이나 완성 YAML을 공개하지 말고 다음 한 단계만 힌트로 주세요.',
        'explain':'비전공자도 이해할 수 있게 짧은 예를 들어 개념과 이유를 설명하세요.',
        'debug':'증상, 가능한 원인, 읽기 전용 확인 방법 순서로 설명하세요. 근거가 없으면 추가 출력을 요청하세요.'}
+modes_en={'hint':'Do not reveal the full answer or complete YAML. Give only the next single step as a hint.',
+          'explain':'Explain the concept and reason with one short example in plain language.',
+          'debug':'Cover the symptom, likely cause, and one read-only check. Ask for more output if evidence is missing.'}
 focus="""namespace namespaced scope
 kubelet scheduler api server controller
 explain dry-run schema
@@ -93,13 +96,22 @@ def excerpt(doc,q):
 def prepare(req):
     if not isinstance(req,dict):raise ValueError()
     key,mode,q=req.get('lab'),req.get('mode'),req.get('q')
+    lang=req.get('lang','ko')
+    if lang not in ('ko','en'):raise ValueError()
     if not all(isinstance(v,str) for v in [key,mode,q]) or key not in labs or mode not in modes or not q.strip() or len(q)>1200:raise ValueError()
     x=labs[key];d=docs[x['doc']];q=clean(q.strip())
     quote=excerpt(d,q+' '+focus[int(key[1:])-1])
-    system=SYSTEM+'\n'+modes[mode]+'\n참고 자료가 충분하지 않으면 그 한계를 명시하세요. 한국어 3문장 이내로 답변하세요.'
-    if key=='L07':system+='\n검증된 기준: '+RULE07
-    if int(key[1:])>=30:system+='\n이 주제는 별도 Linux VM 계획형입니다. 로컬 K3s에서 수행할 명령은 주지 마세요.'
-    prompt=f"실습 {key} · {x['q']}\n개념: {x['lesson']['concept']}\n관련 문서 발췌 ({d['title']}):\n{quote}\n학습자 질문:\n{q}"
+    if lang=='en':
+        system=SYSTEM_EN+'\n'+modes_en[mode]+'\nIf the reference excerpt is insufficient, state that limit clearly. Answer in English in at most 3 sentences.'
+        if key=='L07':system+='\nVerified rule: '+RULE07_EN
+        if int(key[1:])>=30:system+='\nThis topic is a planning guide for a separate Linux VM. Do not give commands to run on local K3s.'
+        concept=x.get('en',{}).get('lesson',{}).get('concept',x['lesson']['concept'])
+        prompt=f"Lab {key} - {x['q']}\nConcept: {concept}\nDoc excerpt ({d['title']}):\n{quote}\nLearner question:\n{q}"
+    else:
+        system=SYSTEM+'\n'+modes[mode]+'\n참고 자료가 충분하지 않으면 그 한계를 명시하세요. 한국어 3문장 이내로 답변하세요.'
+        if key=='L07':system+='\n검증된 기준: '+RULE07
+        if int(key[1:])>=30:system+='\n이 주제는 별도 Linux VM 계획형입니다. 로컬 K3s에서 수행할 명령은 주지 마세요.'
+        prompt=f"실습 {key} · {x['q']}\n개념: {x['lesson']['concept']}\n관련 문서 발췌 ({d['title']}):\n{quote}\n학습자 질문:\n{q}"
     check=checks.get(key,'')
     return prompt,system,dict(check=check,title=d['title'],path=d['path'],quote=quote)
 class Handler(BaseHTTPRequestHandler):

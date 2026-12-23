@@ -10,7 +10,9 @@ for k in t.labs:
   assert len(c['quote'])<=900 and c['quote'] and k in a
   assert '정답 YAML' not in a
   if k>='L30':assert 'Linux VM' in b
-print('All 99 question variants OK')
+  ae,be,ce=t.prepare(dict(lab=k,q='token: fake-key\nreadiness 404',mode=mode,lang='en'))
+  assert 'fake-key' not in ae and 'Lab '+k in ae and 'Answer in English' in be
+print('All 99 Korean + 99 English question variants OK')
 class Fake:
  def __init__(self,data):self.data=data;self.out=io.BytesIO()
  def makefile(self,*args):return io.BytesIO(self.data)

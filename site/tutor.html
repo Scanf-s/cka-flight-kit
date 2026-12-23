@@ -1,24 +1,24 @@
 <!doctype html>
 <html lang="ko"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>9B 튜터 · CKA Flight Kit</title>
+<title>9B Tutor · CKA Flight Kit</title>
 <link rel="stylesheet" href="/style.css"><script src="/tutor.js" defer></script></head>
-<body><header><div class="bar"><strong class="brand">CKA Flight Kit　/　9B 튜터</strong><span class="offline">Mac에서 실행 중</span><button id="theme">테마 전환</button></div></header>
+<body><header><div class="bar"><strong class="brand">CKA Flight Kit　/　<span id="brandSub">9B 튜터</span></strong><span class="offline" id="offlineBadge">Mac에서 실행 중</span><div class="flex"><button id="lang">EN</button><button id="theme">테마 전환</button></div></div></header>
 <main><div class="cols"><section class="card pad stack">
-<div><div class="eyebrow">QWEN3.5 9B　·　LOCAL</div><h1>어디에서 막혔나요?</h1>
-<p class="sub">선택한 실습과 관련 문서 발췌, 이번 질문만 모델에 전달합니다.</p></div>
-<label>실습 <select id="lab" class="wide"></select></label>
+<div><div class="eyebrow">QWEN3.5 9B　·　LOCAL</div><h1 id="heading">어디에서 막혔나요?</h1>
+<p class="sub" id="intro">선택한 실습과 관련 문서 발췌, 이번 질문만 모델에 전달합니다.</p></div>
+<label><span id="labLabel">실습</span> <select id="lab" class="wide"></select></label>
 <div class="locked" id="task" lang="en"></div>
 <div class="flex"><select id="mode" aria-label="답변 방식"><option value="hint">다음 힌트만</option><option value="explain">개념 쉽게 설명</option><option value="debug">오류 진단</option></select><button class="flat" id="example">L07 예시 넣기</button></div>
-<label>질문 또는 오류 메시지<textarea id="q" rows="6" maxlength="1200" placeholder="예) Running인데 READY가 0/1이에요. 어떤 필드부터 확인할까요?"></textarea></label>
+<label><span id="qLabel">질문 또는 오류 메시지</span><textarea id="q" rows="6" maxlength="1200" placeholder="예) Running인데 READY가 0/1이에요. 어떤 필드부터 확인할까요?"></textarea></label>
 <div class="between"><small id="length">0 / 1200</small><button class="primary" id="ask" disabled>질문하기　⌘ ↵</button></div>
-<small>토큰이나 kubeconfig는 붙여넣지 마세요. 명령은 자동 실행되지 않습니다.</small>
+<small id="privacy">토큰이나 kubeconfig는 붙여넣지 마세요. 명령은 자동 실행되지 않습니다.</small>
 </section>
-<aside class="card pad stack"><div class="between"><h2>튜터 답변</h2><button class="flat" id="clear">지우기</button></div>
+<aside class="card pad stack"><div class="between"><h2 id="replyTitle">튜터 답변</h2><button class="flat" id="clear">지우기</button></div>
 <div class="sub" id="status" role="status">질문을 입력해 주세요.</div>
-<div id="checkPanel" hidden><small>키트 제공 · 읽기 전용 확인 명령</small><div class="code"><pre id="check"></pre></div></div><div id="answer"></div>
-<details id="ref" hidden><summary>참고한 공식 문서</summary><b id="title"></b><p class="caption" id="path"></p><blockquote id="quote"></blockquote></details>
+<div id="checkPanel" hidden><small id="checkLabel">키트 제공 · 읽기 전용 확인 명령</small><div class="code"><pre id="check"></pre></div></div><div id="answer"></div>
+<details id="ref" hidden><summary id="refTitle">참고한 공식 문서</summary><b id="title"></b><p class="caption" id="path"></p><blockquote id="quote"></blockquote></details>
 <div class="split"></div>
-<small>생성된 답변은 틀릴 수 있습니다. 공식 문서와 실습 결과를 대조하세요. 이전 대화는 저장하지 않습니다.</small></aside>
-</div><div class="foot">개인 연습용 · 시험 중 사용 금지 · 종료하려면 튜터 Terminal에서 Ctrl+C</div></main>
+<small id="disclaimer">생성된 답변은 틀릴 수 있습니다. 공식 문서와 실습 결과를 대조하세요. 이전 대화는 저장하지 않습니다.</small></aside>
+</div><div class="foot" id="footer">개인 연습용 · 시험 중 사용 금지 · 종료하려면 튜터 Terminal에서 Ctrl+C</div></main>
 </body></html>

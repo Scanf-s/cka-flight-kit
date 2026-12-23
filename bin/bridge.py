@@ -9,13 +9,19 @@ SESSION=RUNTIME/'tutor-session.js'
 
 def conversation(body):
     prompt,system,ref=prepare(body)
+    lang=body.get('lang','ko')
     lab=labs[body['lab']]
+    lesson=lab['en']['lesson'] if lang=='en' and 'en' in lab else lab['lesson']
     step=body.get('step')
     if step is not None:
-        if not isinstance(step,int) or not 0<=step<=len(lab['lesson']['steps'])+2:
+        if not isinstance(step,int) or not 0<=step<=len(lesson['steps'])+2:
             raise ValueError()
-        stage=(['개념','예측']+[s['title'] for s in lab['lesson']['steps']]+['검증'])[step]
-        prompt='현재 단계: '+stage+'\n'+prompt
+        if lang=='en':
+            stage=(['Concept','Predict']+[s['title'] for s in lesson['steps']]+['Verify'])[step]
+            prompt='Current step: '+stage+'\n'+prompt
+        else:
+            stage=(['개념','예측']+[s['title'] for s in lesson['steps']]+['검증'])[step]
+            prompt='현재 단계: '+stage+'\n'+prompt
     history=body.get('history',[])
     if not isinstance(history,list) or len(history)>3:raise ValueError()
     # Bound history to leave room for the reference and answer in 4096 tokens.
@@ -28,7 +34,8 @@ def conversation(body):
         if len(q)+len(a)>budget:break
         budget-=len(q)+len(a)
         messages[0:0]=[dict(role='user',content=q),dict(role='assistant',content=a)]
-    return prompt,system+'\n같은 실습의 직전 대화를 참고해 후속 질문에 답하세요. 이전 답변도 오류가 있을 수 있습니다.',ref,messages
+    followup='\nUse the prior turns from this same lab to answer follow-ups. Previous answers may also contain errors.' if lang=='en' else '\n같은 실습의 직전 대화를 참고해 후속 질문에 답하세요. 이전 답변도 오류가 있을 수 있습니다.'
+    return prompt,system+followup,ref,messages
 
 class Bridge(Handler):
     def allowed(self):
